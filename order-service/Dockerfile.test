@@ -1,0 +1,39 @@
+FROM golang:1.24-alpine AS test
+# Устанавливаем protoc и необходимые инструменты
+RUN apk add protoc protobuf-dev gcc musl-dev
+
+WORKDIR /app
+
+# Копируем go mod файлы
+COPY go.mod go.sum ./
+# Настраиваем GOPROXY с таймаутами и retry
+ENV GOPROXY=https://goproxy.io,direct
+ENV GOSUMDB=off
+ENV GOPRIVATE=
+ENV GOTIMEOUT=600s
+ENV GO111MODULE=on
+
+# Устанавливаем protoc генераторы
+RUN go get google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10 && \
+    go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10 && \
+    go get google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.1 && \
+    go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.1
+
+# Копируем proto файлы
+COPY internal/proto/ ./internal/proto/
+COPY proto/ ./proto/
+
+# Генерируем proto код
+RUN mkdir -p internal/pb && \
+    protoc --go_out=. --go_opt=paths=source_relative \
+    --go-grpc_out=. --go-grpc_opt=paths=source_relative \
+    internal/proto/order.proto proto/menu_contract.proto && \
+    mv internal/proto/*.pb.go internal/pb/ 2>/dev/null || true && \
+    mv proto/*.pb.go internal/pb/ 2>/dev/null || true
+
+# Копируем исходный код
+COPY . .
+
+# Запускаем тесты
+CMD ["go", "test", "-v", "./..."]
+

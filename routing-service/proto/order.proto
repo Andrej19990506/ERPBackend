@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package order;
+
+// Путь, где будет лежать сгенерированный код
+option go_package = "./internal/pb";
+
+// Полный заказ для хранения в Redis (Protobuf формат)
+message PizzaOrder {
+    string id = 1;
+    string display_id = 2;
+    int32 customer_id = 3;
+    repeated PizzaItem items = 4;
+    bool is_set = 5;
+    string set_name = 6;
+    int32 total_price = 7;
+    int32 discount_amount = 23;    // Сумма скидки в рублях
+    int32 discount_percent = 24;   // Процент скидки
+    int32 final_price = 25;        // Итоговая цена: товары + доставка - скидка (в рублях)
+    int64 created_at = 8; // Unix timestamp в наносекундах
+    string status = 9;
+    string target_slot_id = 15; // ID временного слота (Capacity-Based Slot Scheduling)
+    string visible_at = 16; // RFC3339 - время, когда заказ должен появиться на планшете повара
+    
+    // Данные клиента
+    string customer_first_name = 17; // Имя клиента
+    string customer_last_name = 18;  // Фамилия клиента
+    string customer_phone = 19;      // Номер телефона
+    string delivery_address = 20;    // Адрес доставки
+    bool is_pickup = 21;             // Самовывоз
+    string pickup_location_id = 22;  // ID филиала для самовывоза
+    string branch_id = 26;           // Филиал заказа (очереди erp:orders:active:{branch_id})
+    
+    // Координаты клиента (добавлено для routing-service)
+    double customer_latitude = 27;   // Широта клиента
+    double customer_longitude = 28;  // Долгота клиента
+}
+
+// Элемент заказа
+message PizzaItem {
+    string pizza_name = 1;
+    repeated string ingredients = 2;
+    map<string, int32> ingredient_amounts = 6; // Дозировка ингредиентов в граммах
+    repeated string extras = 3;
+    int32 quantity = 4;
+    int32 price = 5;
+    string set_name = 7;                       // Название набора, если это элемент набора
+    bool is_set_item = 8;                      // Флаг что это элемент набора
+    repeated string exclude_ingredients = 9;   // Что НЕ класть (минусы от клиента, для поваров на KDS)
+    // Комбо: настройки каждой половинки (для KDS)
+    repeated string combo_half1_extras = 10;
+    repeated string combo_half1_exclude_ingredients = 11;
+    repeated string combo_half2_extras = 12;
+    repeated string combo_half2_exclude_ingredients = 13;
+}
+

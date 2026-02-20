@@ -1,0 +1,845 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: zephyrvpn_postgres
+    environment:
+      POSTGRES_USER: pizza_admin
+      POSTGRES_PASSWORD: pizza_secure_pass_2024
+      POSTGRES_DB: pizza_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pizza_admin -d pizza_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  adminer:
+    image: adminer:latest
+    container_name: zephyrvpn_adminer
+    ports:
+      - "8081:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+
+  # ============================================
+  # Redis Master (для максимальной производительности)
+  # ============================================
+  redis-master:
+    image: redis:7-alpine
+    container_name: zephyrvpn_redis_master
+    command: >
+      redis-server
+      --port 6379
+      --save ""
+      --appendonly no
+      --maxmemory 2gb
+      --maxmemory-policy allkeys-lru
+      --protected-mode no
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_master_data:/data
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2.5G
+
+  # ============================================
+  # Redis Replica 1 (с персистентностью)
+  # ============================================
+  redis-replica-1:
+    image: redis:7-alpine
+    container_name: zephyrvpn_redis_replica_1
+    command: >
+      redis-server
+      --port 6379
+      --replicaof redis-master 6379
+      --appendonly yes
+      --appendfsync everysec
+      --save 60 1
+      --maxmemory 2gb
+      --maxmemory-policy allkeys-lru
+      --protected-mode no
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    volumes:
+      - redis_replica_1_data:/data
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2.5G
+
+  # ============================================
+  # Redis Replica 2 (с персистентностью)
+  # ============================================
+  redis-replica-2:
+    image: redis:7-alpine
+    container_name: zephyrvpn_redis_replica_2
+    command: >
+      redis-server
+      --port 6379
+      --replicaof redis-master 6379
+      --appendonly yes
+      --appendfsync everysec
+      --save 60 1
+      --maxmemory 2gb
+      --maxmemory-policy allkeys-lru
+      --protected-mode no
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    volumes:
+      - redis_replica_2_data:/data
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2.5G
+
+  # ============================================
+  # Redis Sentinel 1
+  # ============================================
+
+
+  redis-sentinel-1:
+    image: redis:7-alpine
+    container_name: zephyrvpn_redis_sentinel_1
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "if [ ! -f /data/sentinel.conf ]; then 
+        cp /etc/redis/sentinel.conf /data/sentinel.conf
+      fi && 
+      redis-sentinel /data/sentinel.conf"
+    ports:
+      - "26379:26379"
+    volumes:
+      - ./redis-sentinel.conf:/etc/redis/sentinel.conf:ro
+      - redis_sentinel_1_data:/data
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica-1:
+        condition: service_healthy
+      redis-replica-2:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "sentinel", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ============================================
+  # Redis Sentinel 2
+  # ============================================
+  redis-sentinel-2:
+    image: redis:7-alpine
+    container_name: zephyrvpn_redis_sentinel_2
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "if [ ! -f /data/sentinel.conf ]; then 
+        cp /etc/redis/sentinel.conf /data/sentinel.conf
+      fi && 
+      redis-sentinel /data/sentinel.conf"
+    ports:
+      - "26380:26379"
+    volumes:
+      - ./redis-sentinel.conf:/etc/redis/sentinel.conf:ro
+      - redis_sentinel_2_data:/data
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica-1:
+        condition: service_healthy
+      redis-replica-2:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "sentinel", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ============================================
+  # Redis Sentinel 3
+  # ============================================
+  redis-sentinel-3:
+    image: redis:7-alpine
+    container_name: zephyrvpn_redis_sentinel_3
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      "if [ ! -f /data/sentinel.conf ]; then 
+        cp /etc/redis/sentinel.conf /data/sentinel.conf
+      fi && 
+      redis-sentinel /data/sentinel.conf"
+    ports:
+      - "26381:26379"
+    volumes:
+      - ./redis-sentinel.conf:/etc/redis/sentinel.conf:ro
+      - redis_sentinel_3_data:/data
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica-1:
+        condition: service_healthy
+      redis-replica-2:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "sentinel", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build: .
+    container_name: zephyrvpn_api
+    ports:
+      - "8080:8080"
+      - "50051:50051"
+    volumes:
+      - ./static:/app/static   # фото блюд хранятся на хосте, не теряются при rebuild
+    env_file:
+      - .env
+    environment:
+      PORT: 8080
+      ENV: production
+      # Рабочие часы в UTC (клиент сам конвертирует в свой часовой пояс)
+      # Круглосуточно для теста: 00:00 - 23:59 UTC
+      BUSINESS_OPEN_HOUR: 0
+      BUSINESS_OPEN_MIN: 0
+      BUSINESS_CLOSE_HOUR: 23
+      BUSINESS_CLOSE_MIN: 59
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      # ВАЖНО: Используем Sentinel для подключения к Redis
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      # Fallback на прямой URL для обратной совместимости
+      REDIS_URL: redis://redis-master:6379/0
+      KAFKA_BROKERS: zephyrvpn_kafka:9092
+      TEMPORAL_HOST: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: pizza-orders
+      # Auth Service URLs
+      AUTH_SERVICE_URL: http://auth-service:8091
+      AUTH_SERVICE_GRPC: auth-service:50052
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+      redis-sentinel-1:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      temporal:
+        condition: service_started
+      auth-service:
+        condition: service_started
+    networks:
+      - redis-network
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    restart: unless-stopped
+
+  # ============================================
+  # Auth Service (микросервис авторизации)
+  # ============================================
+  auth-service:
+    build:
+      context: ../auth-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_auth_service
+    ports:
+      - "8091:8091"  # HTTP API
+      - "50052:50052"  # gRPC
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      # Используем тот же Redis что и основной API
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      REDIS_URL: redis://redis-master:6379/0
+      JWT_SECRET: ${JWT_SECRET:-your-secret-key-change-in-production}
+      PORT: 8091
+      GRPC_PORT: 50052
+      ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8091/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================
+  # API Gateway Service (единая точка входа)
+  # ============================================
+  gateway-service:
+    build:
+      context: ../gateway-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_gateway_service
+    ports:
+      - "8087:8080"  # HTTP API Gateway (внешний порт изменен, т.к. 8080 занят)
+    environment:
+      PORT: 8080
+      AUTH_SERVICE_GRPC: auth-service:50052
+      AUTH_SERVICE_HTTP: http://auth-service:8091
+      # Адреса микросервисов
+      ORDER_SERVICE_URL: http://order-service:8082
+      MENU_SERVICE_URL: http://menu-service:8083
+      INVENTORY_SERVICE_URL: http://inventory-service:8084
+      FINANCE_SERVICE_URL: http://finance-service:8084
+      RECIPE_SERVICE_URL: http://recipe-service:8085
+      TECHNOLOGIST_SERVICE_URL: http://technologist-service:8086
+      ENV: ${ENV:-production}
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================
+  # Order Service (микросервис заказов)
+  # ============================================
+  order-service:
+    build:
+      context: ../order-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_order_service
+    ports:
+      - "8082:8082"  # HTTP API
+      - "50053:50053"  # gRPC
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      # Используем тот же Redis что и основной API
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      REDIS_URL: redis://redis-master:6379/0
+      KAFKA_BROKERS: kafka:9092
+      MENU_SERVICE_GRPC: menu-service:50054
+      PORT: 8082
+      GRPC_PORT: 50053
+      ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      menu-service:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8082/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================
+  # Menu Service (микросервис меню/каталога)
+  # ============================================
+  menu-service:
+    build:
+      context: ../menu-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_menu_service
+    ports:
+      - "8083:8083"  # HTTP API (для внешних интеграций)
+      - "50054:50054"  # gRPC (для внутренней коммуникации)
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      # Используем тот же Redis что и основной API
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      REDIS_URL: redis://redis-master:6379/0
+      CACHE_TTL_MINUTES: 30
+      NOMENCLATURE_SERVICE_URL: http://nomenclature-service:8085
+      PORT: 8083
+      GRPC_PORT: 50054
+      ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+      nomenclature-service:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8083/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================
+  # Procurement Service (микросервис отдела закупа)
+  # ============================================
+  procurement-service:
+    build:
+      context: ..  # Родительская директория для доступа к nomenclature-service
+      dockerfile: procurement-service/Dockerfile
+    container_name: zephyrvpn_procurement_service
+    ports:
+      - "8084:8084"  # HTTP API
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      REDIS_URL: redis://redis-master:6379/0
+      NOMENCLATURE_SERVICE_URL: http://nomenclature-service:8085
+      NOMENCLATURE_SERVICE_GRPC: nomenclature-service:50055
+      KAFKA_BROKERS: kafka:9092
+      PORT: 8084
+      ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      # ВАЖНО: nomenclature-service НЕ обязателен - работает асинхронно через Kafka
+      # nomenclature-service:
+      #   condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8084/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================
+  # Technologist Service (микросервис технолога)
+  # ============================================
+  technologist-service:
+    build:
+      context: ../technologist-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_technologist_service
+    ports:
+      - "8086:8086"  # HTTP API
+      - "50056:50056"  # gRPC
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable&search_path=technologist
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_TOPIC_PREFIX: zephyrvpn
+      AUTH_SERVICE_GRPC_URL: auth-service:50052
+      STOCK_SERVICE_GRPC_URL: stock-service:50055
+      NOMENCLATURE_SERVICE_GRPC_URL: nomenclature-service:50055
+      PORT: 8086
+      GRPC_PORT: 50056
+      ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8086/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================
+  # Technologist Service Tests
+  # ============================================
+  technologist-service-test:
+    build:
+      context: ../technologist-service
+      dockerfile: Dockerfile.test
+    container_name: zephyrvpn_technologist_service_test
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable&search_path=technologist
+      E2E_BASE_URL: http://technologist-service:8086  # URL для E2E тестов в Docker сети
+      AUTH_SERVICE_URL: http://gateway-service:8080  # URL для получения токенов через gateway (внутренний порт 8080)
+      TEST_USERNAME: technologist  # Тестовый пользователь
+      TEST_PASSWORD: test123  # Тестовый пароль
+    depends_on:
+      postgres:
+        condition: service_healthy
+      technologist-service:  # Зависимость от основного сервиса для E2E тестов
+        condition: service_healthy
+      gateway-service:  # Зависимость от gateway для получения токенов
+        condition: service_healthy
+    networks:
+      - redis-network
+    profiles:
+      - test
+    volumes:
+      - go-mod-cache:/go/pkg/mod  # Кеш для go mod
+
+  # ============================================
+  # Order Service Tests
+  # ============================================
+  order-service-test:
+    build:
+      context: ../order-service
+      dockerfile: Dockerfile.test
+    container_name: zephyrvpn_order_service_test
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      E2E_BASE_URL: http://order-service:8082  # URL для E2E тестов в Docker сети
+      AUTH_SERVICE_URL: http://gateway-service:8080  # URL для получения токенов через gateway
+      TEST_USERNAME: technologist  # Тестовый пользователь
+      TEST_PASSWORD: test123  # Тестовый пароль
+    depends_on:
+      postgres:
+        condition: service_healthy
+      order-service:  # Зависимость от основного сервиса для E2E тестов
+        condition: service_healthy
+      gateway-service:  # Зависимость от gateway для получения токенов
+        condition: service_healthy
+    networks:
+      - redis-network
+    profiles:
+      - test
+    volumes:
+      - go-mod-cache:/go/pkg/mod  # Кеш для go mod
+
+  # ============================================
+  # Routing Service (микросервис маршрутизации заказов)
+  # ============================================
+  routing-service:
+    build:
+      context: ../routing-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_routing_service
+    ports:
+      - "8089:8089"  # HTTP API
+      - "50058:50058"  # gRPC
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      REDIS_URL: redis://redis-master:6379/0
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_USERNAME: ""
+      KAFKA_PASSWORD: ""
+      KAFKA_CA_CERT: ""
+      ORDER_SERVICE_URL: http://order-service:8082
+      DGIS_API_KEY: 75512fc3-d420-423d-b84e-6e4bcc492f21
+      PORT: 8089
+      GRPC_PORT: 50058
+      CACHE_TTL_SECONDS: 300
+      ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8089/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  organization-service:
+    build:
+      context: ../organization-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_organization_service
+    ports:
+      - "8090:8090"  # HTTP API
+      - "50059:50059"  # gRPC
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      REDIS_URL: redis://redis-master:6379/0
+      PORT: 8090
+      GRPC_PORT: 50059
+      CACHE_TTL_SECONDS: 3600
+      ENVIRONMENT: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8089/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================
+  # Nomenclature Service (микросервис номенклатуры)
+  # ============================================
+  nomenclature-service:
+    build:
+      context: ../nomenclature-service
+      dockerfile: Dockerfile
+    container_name: zephyrvpn_nomenclature_service
+    ports:
+      - "8085:8085"  # HTTP API
+      - "50055:50055"  # gRPC
+    environment:
+      DATABASE_URL: postgres://pizza_admin:pizza_secure_pass_2024@postgres:5432/pizza_db?sslmode=disable
+      # Используем тот же Redis что и основной API
+      REDIS_SENTINEL_ADDRS: redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379
+      REDIS_MASTER_NAME: mymaster
+      REDIS_URL: redis://redis-master:6379/0
+      AUTH_SERVICE_GRPC: auth-service:50052
+      KAFKA_BROKERS: kafka:9092
+      PORT: 8085
+      GRPC_PORT: 50055
+      ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8085/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zephyrvpn_zookeeper
+    environment:
+      ZOOKEEPER_LOG4J_PROP: "WARN,CONSOLE"
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - redis-network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    restart: unless-stopped
+    healthcheck:
+      # Confluent image по умолчанию разрешает только srvr (ruok не в whitelist) — проверяем через srvr
+      test: ["CMD-SHELL", "echo srvr | nc localhost 2181 | grep -q 'Mode: standalone'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: zephyrvpn_kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # Один listener: контейнеры и хост используют один адрес, нет путаницы localhost vs zephyrvpn_kafka
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://zephyrvpn_kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    networks:
+      - redis-network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+
+  # Создаёт топики pizza-orders и kitchen-notifications при старте (избегаем "топик не найден")
+  kafka-init:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: zephyrvpn_kafka_init
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Creating Kafka topics..."
+        kafka-topics --bootstrap-server kafka:9092 --create --topic pizza-orders --partitions 1 --replication-factor 1 --if-not-exists
+        kafka-topics --bootstrap-server kafka:9092 --create --topic kitchen-notifications --partitions 1 --replication-factor 1 --if-not-exists
+        echo "Topics ready."
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - redis-network
+    restart: "no"
+
+  # ============================================
+  # Temporal (order scheduling workflows)
+  # ============================================
+  temporal-postgres:
+    image: postgres:15-alpine
+    container_name: zephyrvpn_temporal_postgres
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_DB: temporal
+    ports:
+      - "5433:5432"
+    volumes:
+      - temporal_pg_data:/var/lib/postgresql/data
+    networks:
+      - redis-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  temporal:
+    image: temporalio/auto-setup:1.24.2
+    container_name: zephyrvpn_temporal
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      POSTGRES_SEEDS: temporal-postgres
+      # Без DYNAMIC_CONFIG_FILE_PATH — образ не содержит development-sql.yaml, дефолтов хватает
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CLI_ADDRESS: temporal:7233
+    networks:
+      - redis-network
+    ports:
+      - "7233:7233"
+    restart: unless-stopped
+
+  temporal-ui:
+    image: temporalio/ui:2.26.2
+    container_name: zephyrvpn_temporal_ui
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: "http://localhost:3000,http://localhost:8080"
+    networks:
+      - redis-network
+    ports:
+      - "8088:8080"
+    restart: unless-stopped
+
+# ============================================
+# Volumes
+# ============================================
+volumes:
+  postgres_data:
+  redis_master_data:
+  redis_replica_1_data:
+  redis_replica_2_data:
+  redis_sentinel_1_data:
+  redis_sentinel_2_data:
+  redis_sentinel_3_data:
+  temporal_pg_data:
+  go-mod-cache:  # Кеш для go mod (для тестов)
+
+# ============================================
+# Networks
+# ============================================
+networks:
+  redis-network:
+    driver: bridge

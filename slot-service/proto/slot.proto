@@ -1,0 +1,138 @@
+syntax = "proto3";
+
+package slot.v1;
+
+option go_package = "zephyrvpn/slot-service/internal/pb";
+
+// SlotService предоставляет методы для управления временными слотами
+service SlotService {
+  // AssignSlot назначает заказ на слот
+  rpc AssignSlot(AssignSlotRequest) returns (AssignSlotResponse);
+  
+  // GetSlot получает информацию о слоте
+  rpc GetSlot(GetSlotRequest) returns (SlotResponse);
+  
+  // GetAllSlots получает все слоты (прошедшие, текущие, будущие)
+  rpc GetAllSlots(GetAllSlotsRequest) returns (GetAllSlotsResponse);
+  
+  // ReleaseSlot освобождает место в слоте
+  rpc ReleaseSlot(ReleaseSlotRequest) returns (ReleaseSlotResponse);
+  
+  // SetSlotPlan устанавливает план для слота
+  rpc SetSlotPlan(SetSlotPlanRequest) returns (SetSlotPlanResponse);
+  
+  // GetSlotConfig получает конфигурацию
+  rpc GetSlotConfig(GetSlotConfigRequest) returns (SlotConfigResponse);
+  
+  // UpdateSlotConfig обновляет конфигурацию
+  rpc UpdateSlotConfig(UpdateSlotConfigRequest) returns (SlotConfigResponse);
+}
+
+// AssignSlotRequest запрос на назначение заказа на слот
+message AssignSlotRequest {
+  string order_id = 1;      // ID заказа
+  int32 order_price = 2;   // Сумма заказа в рублях
+  int32 items_count = 3;   // Количество элементов в заказе
+}
+
+// AssignSlotResponse ответ с назначенным слотом
+message AssignSlotResponse {
+  string slot_id = 1;              // ID назначенного слота
+  string slot_start_time = 2;      // Время начала слота (RFC3339)
+  string visible_at = 3;           // Время показа заказа (RFC3339)
+}
+
+// GetSlotRequest запрос на получение информации о слоте
+message GetSlotRequest {
+  string slot_id = 1;
+}
+
+// SlotResponse ответ с информацией о слоте
+message SlotResponse {
+  Slot slot = 1;
+}
+
+// GetAllSlotsRequest запрос на получение всех слотов
+message GetAllSlotsRequest {
+  optional string branch_id = 1;   // Опциональная фильтрация по филиалу (для будущего расширения)
+}
+
+// GetAllSlotsResponse ответ со списком слотов
+message GetAllSlotsResponse {
+  repeated Slot slots = 1;
+  int32 count = 2;
+}
+
+// ReleaseSlotRequest запрос на освобождение места в слоте
+message ReleaseSlotRequest {
+  string order_id = 1;
+}
+
+// ReleaseSlotResponse ответ об освобождении
+message ReleaseSlotResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// SetSlotPlanRequest запрос на установку плана для слота
+message SetSlotPlanRequest {
+  string slot_id = 1;
+  int32 delivery_plan = 2;  // Целевая загрузка для доставки (в рублях)
+  int32 pickup_plan = 3;    // Целевая загрузка для самовывоза (в рублях)
+}
+
+// SetSlotPlanResponse ответ об установке плана
+message SetSlotPlanResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// GetSlotConfigRequest запрос на получение конфигурации
+message GetSlotConfigRequest {
+}
+
+// SlotConfigResponse ответ с конфигурацией
+message SlotConfigResponse {
+  int32 slot_duration_minutes = 1;  // Длительность слота в минутах
+  int32 max_capacity_per_slot = 2;  // Максимальная емкость слота в рублях
+  int32 open_hour = 3;              // Час открытия (UTC)
+  int32 open_min = 4;               // Минута открытия (UTC)
+  int32 close_hour = 5;             // Час закрытия (UTC)
+  int32 close_min = 6;              // Минута закрытия (UTC)
+  string timezone = 7;              // Часовой пояс
+}
+
+// UpdateSlotConfigRequest запрос на обновление конфигурации
+message UpdateSlotConfigRequest {
+  optional int32 slot_duration_minutes = 1;
+  optional int32 max_capacity_per_slot = 2;
+  optional int32 open_hour = 3;
+  optional int32 open_min = 4;
+  optional int32 close_hour = 5;
+  optional int32 close_min = 6;
+  optional string timezone = 7;
+}
+
+// Slot представляет временной слот
+message Slot {
+  string slot_id = 1;              // ID слота
+  string start_time = 2;            // Время начала (RFC3339)
+  string end_time = 3;              // Время окончания (RFC3339)
+  int32 current_load = 4;           // Текущая загрузка (сумма в рублях)
+  int32 max_capacity = 5;           // Максимальная емкость (в рублях)
+  bool disabled = 6;                // Отключен ли слот
+  int32 orders_count = 7;           // Количество заказов
+  int32 delivery_count = 8;         // Количество заказов на доставку
+  int32 pickup_count = 9;           // Количество заказов на самовывоз
+  int32 delivery_plan = 10;         // План для доставки (в рублях)
+  int32 pickup_plan = 11;           // План для самовывоза (в рублях)
+  repeated OrderInfo orders = 12;   // Список заказов в слоте
+}
+
+// OrderInfo информация о заказе в слоте
+message OrderInfo {
+  string order_id = 1;    // ID заказа
+  int32 total = 2;        // Сумма заказа в рублях
+  bool is_pickup = 3;     // Самовывоз или доставка
+}
+

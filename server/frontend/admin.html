@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ-панель - Управление ИП и филиалами</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .tab:hover {
+            background: #e0e0e0;
+        }
+
+        .tab.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .content {
+            display: none;
+        }
+
+        .content.active {
+            display: block;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .list {
+            margin-top: 20px;
+        }
+
+        .list-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #667eea;
+        }
+
+        .list-item-info {
+            flex: 1;
+        }
+
+        .list-item-title {
+            font-weight: 600;
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .list-item-details {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .list-item-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .map-container {
+            width: 100%;
+            height: 400px;
+            min-height: 400px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border: 2px solid #e0e0e0;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .map-container .leaflet-container {
+            height: 100% !important;
+            width: 100% !important;
+        }
+
+        .coordinates-display {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-family: monospace;
+        }
+
+        .coordinates-display strong {
+            color: #667eea;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .autocomplete-container {
+            position: relative;
+        }
+
+        .autocomplete-suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-top: -2px;
+        }
+
+        .autocomplete-suggestion {
+            padding: 12px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.2s;
+        }
+
+        .autocomplete-suggestion:hover {
+            background-color: #f8f9fa;
+        }
+
+        .autocomplete-suggestion:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-suggestion strong {
+            color: #667eea;
+        }
+
+        .autocomplete-suggestion .suggestion-address {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .autocomplete-suggestion .suggestion-details {
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏢 Админ-панель</h1>
+            <p>Управление юридическими лицами (ИП) и филиалами</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('legal-entities')">Юридические лица (ИП)</button>
+            <button class="tab" onclick="showTab('branches')">Филиалы</button>
+        </div>
+
+        <!-- Юридические лица -->
+        <div id="legal-entities" class="content active">
+            <div class="card">
+                <h2>Создать новое юридическое лицо</h2>
+                <form id="legalEntityForm">
+                    <div class="form-group">
+                        <label for="leName">Название ИП *</label>
+                        <input type="text" id="leName" name="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="leINN">ИНН</label>
+                        <input type="text" id="leINN" name="inn" maxlength="12">
+                    </div>
+                    <div class="form-group">
+                        <label for="leType">Тип *</label>
+                        <select id="leType" name="type" required>
+                            <option value="IP">ИП (Индивидуальный предприниматель)</option>
+                            <option value="OOO">ООО</option>
+                            <option value="ZAO">ЗАО</option>
+                            <option value="OAO">ОАО</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Создать ИП</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Список юридических лиц</h2>
+                <div id="legalEntitiesList" class="list">
+                    <p>Загрузка...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Филиалы -->
+        <div id="branches" class="content">
+            <div class="card">
+                <h2>Создать новый филиал</h2>
+                <form id="branchForm">
+                    <div class="form-group">
+                        <label for="branchLegalEntity">Юридическое лицо (ИП) *</label>
+                        <select id="branchLegalEntity" name="legal_entity_id" required>
+                            <option value="">Выберите ИП...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="branchName">Название филиала *</label>
+                        <input type="text" id="branchName" name="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="branchAddress">Адрес *</label>
+                        <div class="autocomplete-container">
+                            <input type="text" id="branchAddress" name="address" required autocomplete="off">
+                            <div id="addressSuggestions" class="autocomplete-suggestions hidden"></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="branchCity">Город *</label>
+                            <input type="text" id="branchCity" name="city" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="branchPhone">Телефон</label>
+                            <input type="text" id="branchPhone" name="phone">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="branchEmail">Email</label>
+                        <input type="email" id="branchEmail" name="email">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Координаты на карте</label>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <p style="color: #666; font-size: 14px; margin: 0;">
+                                Кликните на карте или найдите адрес через поиск
+                            </p>
+                            <select id="mapProvider" onchange="switchMapProvider(this.value)" style="padding: 6px 12px; border-radius: 6px; border: 2px solid #e0e0e0;">
+                                <option value="osm">OpenStreetMap (бесплатно)</option>
+                                <option value="2gis">2ГИС (демо-ключ)</option>
+                            </select>
+                        </div>
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <input type="text" id="addressSearch" placeholder="Например: Красноярск, Вильского 34" style="flex: 1; padding: 10px; border: 2px solid #e0e0e0; border-radius: 6px; font-size: 14px;">
+                            <button type="button" id="searchAddressBtn" onclick="searchAddress()" class="btn btn-primary" style="white-space: nowrap;">🔍 Найти</button>
+                        </div>
+                        <div id="map" class="map-container"></div>
+                        <div class="coordinates-display">
+                            <strong>Широта:</strong> <span id="latitudeDisplay">-</span><br>
+                            <strong>Долгота:</strong> <span id="longitudeDisplay">-</span>
+                        </div>
+                        <input type="hidden" id="branchLatitude" name="latitude">
+                        <input type="hidden" id="branchLongitude" name="longitude">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Создать филиал</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Список филиалов</h2>
+                <div class="form-group">
+                    <label for="filterLegalEntity">Фильтр по ИП</label>
+                    <select id="filterLegalEntity" onchange="loadBranches()">
+                        <option value="">Все филиалы</option>
+                    </select>
+                </div>
+                <div id="branchesList" class="list">
+                    <p>Загрузка...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Автоматическое определение базового URL API
+        // Если открыто через file://, используем localhost:8080
+        // Если открыто через сервер, используем относительный путь
+        function getApiBase() {
+            if (window.location.protocol === 'file:') {
+                return 'http://localhost:8080/api/v1';
+            }
+            // Если открыто через сервер, используем относительный путь
+            return '/api/v1';
+        }
+        const API_BASE = getApiBase();
+        // Демо-ключ 2ГИС (можно изменить при необходимости)
+        const DGIS_API_KEY = '75512fc3-d420-423d-b84e-6e4bcc492f21';
+        let map, placemark;
+        let currentLatitude = 53.9045; // Минск по умолчанию
+        let currentLongitude = 27.5615;
+
+        // Инициализация карты (Leaflet)
+        // Поддерживает OpenStreetMap (бесплатно) и 2ГИС (платно, требует API ключ)
+        function initMap(mapProvider = 'osm') {
+            // Удаляем старую карту если существует
+            if (map) {
+                map.remove();
+                map = null;
+            }
+
+            // Создаем карту с центром в Минске
+            map = L.map('map', {
+                center: [currentLatitude, currentLongitude],
+                zoom: 12,
+                zoomControl: true
+            });
+
+            let tileLayer;
+            
+            if (mapProvider === '2gis') {
+                // 2ГИС карта с использованием демо-ключа
+                // Используем тайлы 2ГИС через Leaflet
+                // Формат URL для тайлов 2ГИС может отличаться, попробуем несколько вариантов
+                try {
+                    // Вариант 1: Прямой доступ к тайлам (если поддерживается)
+                    tileLayer = L.tileLayer('https://tile2.maps.2gis.com/tiles?x={x}&y={y}&z={z}&key=' + DGIS_API_KEY, {
+                        attribution: '© 2ГИС',
+                        maxZoom: 18,
+                        subdomains: ['tile', 'tile2', 'tile3', 'tile4'],
+                        errorTileUrl: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png' // Fallback на OSM при ошибке
+                    });
+                } catch (e) {
+                    console.warn('Не удалось загрузить тайлы 2ГИС, используем OpenStreetMap:', e);
+                    // Если не работает, используем OSM
+                    mapProvider = 'osm';
+                }
+            }
+            
+            // OpenStreetMap (бесплатно, по умолчанию)
+            if (mapProvider === 'osm' || !tileLayer) {
+                tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors',
+                    maxZoom: 19
+                });
+            }
+            
+            tileLayer.addTo(map);
+
+            // Важно: обновляем размер карты после добавления тайлов
+            setTimeout(function() {
+                if (map) {
+                    map.invalidateSize();
+                }
+            }, 100);
+
+            // Обработчик клика на карте
+            map.on('click', function (e) {
+                currentLatitude = e.latlng.lat;
+                currentLongitude = e.latlng.lng;
+
+                // Удаляем предыдущую метку
+                if (placemark) {
+                    map.removeLayer(placemark);
+                }
+
+                // Добавляем новую метку
+                placemark = L.marker([currentLatitude, currentLongitude])
+                    .addTo(map)
+                    .bindPopup('Филиал')
+                    .openPopup();
+
+                // Обновляем отображение координат
+                document.getElementById('latitudeDisplay').textContent = currentLatitude.toFixed(6);
+                document.getElementById('longitudeDisplay').textContent = currentLongitude.toFixed(6);
+                document.getElementById('branchLatitude').value = currentLatitude;
+                document.getElementById('branchLongitude').value = currentLongitude;
+            });
+        }
+
+        // Переменная для хранения таймера автодополнения
+        let autocompleteTimer = null;
+        let currentSuggestions = [];
+
+        // Автодополнение адреса при вводе
+        async function autocompleteAddress(query) {
+            if (!query || query.length < 3) {
+                document.getElementById('addressSuggestions').classList.add('hidden');
+                return;
+            }
+
+            try {
+                // Используем Nominatim для автодополнения
+                const response = await fetch(
+                    `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&accept-language=ru&addressdetails=1`,
+                    {
+                        headers: {
+                            'User-Agent': 'ZephyrVPN Admin Panel'
+                        }
+                    }
+                );
+
+                if (!response.ok) {
+                    return;
+                }
+
+                const data = await response.json();
+                currentSuggestions = data;
+
+                const suggestionsContainer = document.getElementById('addressSuggestions');
+                
+                if (data && data.length > 0) {
+                    suggestionsContainer.innerHTML = data.map((item, index) => {
+                        const address = item.display_name;
+                        const city = item.address?.city || item.address?.town || item.address?.village || '';
+                        const street = item.address?.road || '';
+                        const house = item.address?.house_number || '';
+                        
+                        return `
+                            <div class="autocomplete-suggestion" onclick="selectAddress(${index})" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='white'">
+                                <div class="suggestion-address">${address}</div>
+                                <div class="suggestion-details">${city ? city + (street ? ', ' + street : '') : ''}${house ? ', ' + house : ''}</div>
+                            </div>
+                        `;
+                    }).join('');
+                    suggestionsContainer.classList.remove('hidden');
+                } else {
+                    suggestionsContainer.classList.add('hidden');
+                }
+            } catch (error) {
+                console.error('Ошибка автодополнения:', error);
+            }
+        }
+
+        // Выбор адреса из подсказок
+        function selectAddress(index) {
+            if (!currentSuggestions || !currentSuggestions[index]) {
+                return;
+            }
+
+            const result = currentSuggestions[index];
+            const lat = parseFloat(result.lat);
+            const lon = parseFloat(result.lon);
+
+            // Заполняем поле адреса
+            document.getElementById('branchAddress').value = result.display_name;
+
+            // Заполняем поле города
+            const cityField = document.getElementById('branchCity');
+            if (result.address) {
+                const city = result.address.city || result.address.town || result.address.village || '';
+                if (city) {
+                    cityField.value = city;
+                }
+            }
+
+            // Скрываем подсказки
+            document.getElementById('addressSuggestions').classList.add('hidden');
+
+            // Устанавливаем координаты
+            currentLatitude = lat;
+            currentLongitude = lon;
+
+            // Обновляем карту
+            if (map) {
+                map.setView([lat, lon], 16);
+
+                if (placemark) {
+                    map.removeLayer(placemark);
+                }
+
+                placemark = L.marker([lat, lon])
+                    .addTo(map)
+                    .bindPopup(`<strong>Выбранный адрес:</strong><br>${result.display_name}`)
+                    .openPopup();
+
+                document.getElementById('latitudeDisplay').textContent = lat.toFixed(6);
+                document.getElementById('longitudeDisplay').textContent = lon.toFixed(6);
+                document.getElementById('branchLatitude').value = lat;
+                document.getElementById('branchLongitude').value = lon;
+            }
+        }
+
+        // Поиск адреса и установка координат
+        async function searchAddress() {
+            const addressInput = document.getElementById('addressSearch');
+            const address = addressInput.value.trim();
+            
+            if (!address) {
+                alert('Введите адрес для поиска');
+                return;
+            }
+
+            // Показываем индикатор загрузки
+            const searchBtn = document.getElementById('searchAddressBtn');
+            const originalText = searchBtn ? searchBtn.textContent : '🔍 Найти';
+            if (searchBtn) {
+                searchBtn.textContent = '⏳ Поиск...';
+                searchBtn.disabled = true;
+            }
+
+            try {
+                // Используем Nominatim (OpenStreetMap) - бесплатный геокодер
+                const response = await fetch(
+                    `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1&accept-language=ru`,
+                    {
+                        headers: {
+                            'User-Agent': 'ZephyrVPN Admin Panel'
+                        }
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error('Ошибка при поиске адреса');
+                }
+
+                const data = await response.json();
+
+                if (data && data.length > 0) {
+                    const result = data[0];
+                    const lat = parseFloat(result.lat);
+                    const lon = parseFloat(result.lon);
+
+                    // Устанавливаем координаты
+                    currentLatitude = lat;
+                    currentLongitude = lon;
+
+                    // Перемещаем карту к найденному адресу
+                    if (map) {
+                        map.setView([lat, lon], 16);
+
+                        // Удаляем предыдущую метку
+                        if (placemark) {
+                            map.removeLayer(placemark);
+                        }
+
+                        // Добавляем новую метку
+                        placemark = L.marker([lat, lon])
+                            .addTo(map)
+                            .bindPopup(`<strong>Найденный адрес:</strong><br>${result.display_name}`)
+                            .openPopup();
+
+                        // Обновляем отображение координат
+                        document.getElementById('latitudeDisplay').textContent = lat.toFixed(6);
+                        document.getElementById('longitudeDisplay').textContent = lon.toFixed(6);
+                        document.getElementById('branchLatitude').value = lat;
+                        document.getElementById('branchLongitude').value = lon;
+
+                        // Обновляем поле адреса если оно пустое
+                        const addressField = document.getElementById('branchAddress');
+                        if (!addressField.value && result.display_name) {
+                            addressField.value = result.display_name.split(',')[0]; // Берем первую часть адреса
+                        }
+
+                        // Обновляем поле города если оно пустое
+                        const cityField = document.getElementById('branchCity');
+                        if (!cityField.value && result.address) {
+                            const city = result.address.city || result.address.town || result.address.village || '';
+                            if (city) {
+                                cityField.value = city;
+                            }
+                        }
+
+                        showAlert('branchesList', `✅ Адрес найден: ${result.display_name}`, 'success');
+                    }
+                } else {
+                    alert('Адрес не найден. Попробуйте уточнить запрос.');
+                }
+            } catch (error) {
+                console.error('Ошибка поиска адреса:', error);
+                alert('Ошибка при поиске адреса: ' + error.message);
+            } finally {
+                if (searchBtn) {
+                    searchBtn.textContent = originalText;
+                    searchBtn.disabled = false;
+                }
+            }
+        }
+
+        // Переключение вкладок
+        function showTab(tabName) {
+            document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+
+            if (tabName === 'branches') {
+                loadLegalEntitiesForSelect();
+                loadBranches();
+                // Обновляем размер карты при переключении на вкладку с картой
+                setTimeout(function() {
+                    if (map) {
+                        map.invalidateSize();
+                    }
+                }, 200);
+            }
+        }
+
+        // Загрузка списка юридических лиц
+        async function loadLegalEntities() {
+            try {
+                const response = await fetch(`${API_BASE}/legal-entities`);
+                const data = await response.json();
+                const list = document.getElementById('legalEntitiesList');
+                
+                if (data.legal_entities && data.legal_entities.length > 0) {
+                    list.innerHTML = data.legal_entities.map(le => `
+                        <div class="list-item">
+                            <div class="list-item-info">
+                                <div class="list-item-title">${le.name}</div>
+                                <div class="list-item-details">
+                                    Тип: ${le.type} | ИНН: ${le.inn || 'не указан'} | ID: ${le.id}
+                                </div>
+                            </div>
+                            <div class="list-item-actions">
+                                <button class="btn btn-secondary" onclick="editLegalEntity('${le.id}')">Изменить</button>
+                                <button class="btn btn-danger" onclick="deleteLegalEntity('${le.id}')">Удалить</button>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    list.innerHTML = '<p>Нет юридических лиц. Создайте первое ИП.</p>';
+                }
+            } catch (error) {
+                showAlert('legalEntitiesList', 'Ошибка загрузки: ' + error.message, 'error');
+            }
+        }
+
+        // Загрузка юридических лиц для select
+        async function loadLegalEntitiesForSelect() {
+            try {
+                const response = await fetch(`${API_BASE}/legal-entities`);
+                const data = await response.json();
+                const select = document.getElementById('branchLegalEntity');
+                const filterSelect = document.getElementById('filterLegalEntity');
+                
+                const options = data.legal_entities ? data.legal_entities.map(le => 
+                    `<option value="${le.id}">${le.name} (${le.type})</option>`
+                ).join('') : '';
+                
+                select.innerHTML = '<option value="">Выберите ИП...</option>' + options;
+                filterSelect.innerHTML = '<option value="">Все филиалы</option>' + options;
+            } catch (error) {
+                console.error('Ошибка загрузки ИП:', error);
+            }
+        }
+
+        // Загрузка списка филиалов
+        async function loadBranches() {
+            try {
+                const filterLegalEntity = document.getElementById('filterLegalEntity').value;
+                let url = `${API_BASE}/branches`;
+                if (filterLegalEntity) {
+                    url += `?legal_entity_id=${filterLegalEntity}`;
+                }
+
+                const response = await fetch(url);
+                const data = await response.json();
+                const list = document.getElementById('branchesList');
+                
+                if (data.branches && data.branches.length > 0) {
+                    list.innerHTML = data.branches.map(branch => `
+                        <div class="list-item">
+                            <div class="list-item-info">
+                                <div class="list-item-title">${branch.name}</div>
+                                <div class="list-item-details">
+                                    ${branch.city ? `Город: ${branch.city} | ` : ''}
+                                    Адрес: ${branch.address || 'не указан'} | 
+                                    ${branch.latitude && branch.longitude ? 
+                                        `Координаты: ${branch.latitude.toFixed(6)}, ${branch.longitude.toFixed(6)}` : 
+                                        'Координаты не установлены'}
+                                </div>
+                            </div>
+                            <div class="list-item-actions">
+                                <button class="btn btn-secondary" onclick="editBranch('${branch.id}')">Изменить</button>
+                                <button class="btn btn-danger" onclick="deleteBranch('${branch.id}')">Удалить</button>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    list.innerHTML = '<p>Нет филиалов. Создайте первый филиал.</p>';
+                }
+            } catch (error) {
+                showAlert('branchesList', 'Ошибка загрузки: ' + error.message, 'error');
+            }
+        }
+
+        // Создание юридического лица
+        document.getElementById('legalEntityForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = {
+                name: formData.get('name'),
+                inn: formData.get('inn') || '',
+                type: formData.get('type'),
+                is_active: true
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/legal-entities`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    showAlert('legalEntitiesList', 'ИП успешно создано!', 'success');
+                    e.target.reset();
+                    loadLegalEntities();
+                    loadLegalEntitiesForSelect();
+                } else {
+                    const error = await response.json();
+                    showAlert('legalEntitiesList', 'Ошибка: ' + error.error, 'error');
+                }
+            } catch (error) {
+                showAlert('legalEntitiesList', 'Ошибка: ' + error.message, 'error');
+            }
+        });
+
+        // Создание филиала
+        document.getElementById('branchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const latitudeStr = formData.get('latitude');
+            const longitudeStr = formData.get('longitude');
+
+            const data = {
+                name: formData.get('name'),
+                address: formData.get('address'),
+                city: formData.get('city'),
+                phone: formData.get('phone') || '',
+                email: formData.get('email') || '',
+                legal_entity_id: formData.get('legal_entity_id'),
+                is_active: true
+            };
+
+            // Добавляем координаты только если они установлены (как указатели)
+            if (latitudeStr && longitudeStr) {
+                const latitude = parseFloat(latitudeStr);
+                const longitude = parseFloat(longitudeStr);
+                if (!isNaN(latitude) && !isNaN(longitude)) {
+                    data.latitude = latitude;
+                    data.longitude = longitude;
+                }
+            } else {
+                // Если координаты не установлены, отправляем null
+                data.latitude = null;
+                data.longitude = null;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/branches`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    showAlert('branchesList', 'Филиал успешно создан!', 'success');
+                    e.target.reset();
+                    document.getElementById('latitudeDisplay').textContent = '-';
+                    document.getElementById('longitudeDisplay').textContent = '-';
+                    if (placemark) {
+                        map.geoObjects.remove(placemark);
+                        placemark = null;
+                    }
+                    loadBranches();
+                } else {
+                    const error = await response.json();
+                    showAlert('branchesList', 'Ошибка: ' + error.error, 'error');
+                }
+            } catch (error) {
+                showAlert('branchesList', 'Ошибка: ' + error.message, 'error');
+            }
+        });
+
+        // Удаление юридического лица
+        async function deleteLegalEntity(id) {
+            if (!confirm('Вы уверены, что хотите удалить это юридическое лицо?')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/legal-entities/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showAlert('legalEntitiesList', 'ИП успешно удалено!', 'success');
+                    loadLegalEntities();
+                    loadLegalEntitiesForSelect();
+                } else {
+                    const error = await response.json();
+                    alert('Ошибка: ' + error.error);
+                }
+            } catch (error) {
+                alert('Ошибка: ' + error.message);
+            }
+        }
+
+        // Удаление филиала
+        async function deleteBranch(id) {
+            if (!confirm('Вы уверены, что хотите удалить этот филиал?')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/branches/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showAlert('branchesList', 'Филиал успешно удален!', 'success');
+                    loadBranches();
+                } else {
+                    const error = await response.json();
+                    alert('Ошибка: ' + error.error);
+                }
+            } catch (error) {
+                alert('Ошибка: ' + error.message);
+            }
+        }
+
+        // Редактирование (заглушка)
+        function editLegalEntity(id) {
+            alert('Функция редактирования будет добавлена позже. ID: ' + id);
+        }
+
+        function editBranch(id) {
+            alert('Функция редактирования будет добавлена позже. ID: ' + id);
+        }
+
+        // Показ уведомлений
+        function showAlert(containerId, message, type) {
+            const container = document.getElementById(containerId);
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            container.insertBefore(alert, container.firstChild);
+            setTimeout(() => alert.remove(), 5000);
+        }
+
+        // Переключение провайдера карты
+        function switchMapProvider(provider) {
+            // Сохраняем текущие координаты метки
+            let savedLat = currentLatitude;
+            let savedLng = currentLongitude;
+            if (placemark) {
+                const latlng = placemark.getLatLng();
+                savedLat = latlng.lat;
+                savedLng = latlng.lng;
+            }
+            
+            // Инициализируем новую карту
+            initMap(provider);
+            
+            // Восстанавливаем метку если координаты были установлены
+            setTimeout(function() {
+                if (map) {
+                    if (savedLat && savedLng && savedLat !== 53.9045 && savedLng !== 27.5615) {
+                        currentLatitude = savedLat;
+                        currentLongitude = savedLng;
+                        placemark = L.marker([currentLatitude, currentLongitude])
+                            .addTo(map)
+                            .bindPopup('Филиал')
+                            .openPopup();
+                        document.getElementById('latitudeDisplay').textContent = currentLatitude.toFixed(6);
+                        document.getElementById('longitudeDisplay').textContent = currentLongitude.toFixed(6);
+                        document.getElementById('branchLatitude').value = currentLatitude;
+                        document.getElementById('branchLongitude').value = currentLongitude;
+                        map.setView([currentLatitude, currentLongitude], map.getZoom());
+                    }
+                    // Обновляем размер карты после переключения
+                    map.invalidateSize();
+                }
+            }, 150);
+        }
+
+        // Инициализация при загрузке страницы
+        window.onload = function() {
+            // Проверяем, открыт ли файл через file://
+            if (window.location.protocol === 'file:') {
+                alert('⚠️ ВНИМАНИЕ: Файл открыт напрямую через file:// протокол.\n\n' +
+                      'Для корректной работы откройте админку через сервер:\n' +
+                      'http://localhost:8080/admin\n\n' +
+                      'Или запустите сервер командой:\n' +
+                      'docker-compose up api');
+            }
+            
+            initMap('osm'); // По умолчанию OpenStreetMap
+            loadLegalEntities();
+            
+            // Добавляем обработчик Enter для поиска адреса
+            const addressSearchInput = document.getElementById('addressSearch');
+            if (addressSearchInput) {
+                addressSearchInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchAddress();
+                    }
+                });
+            }
+
+            // Автодополнение для поля адреса
+            const branchAddressInput = document.getElementById('branchAddress');
+            if (branchAddressInput) {
+                branchAddressInput.addEventListener('input', function(e) {
+                    const query = e.target.value.trim();
+                    
+                    // Очищаем предыдущий таймер
+                    if (autocompleteTimer) {
+                        clearTimeout(autocompleteTimer);
+                    }
+
+                    // Устанавливаем новый таймер (задержка 300мс для избежания лишних запросов)
+                    autocompleteTimer = setTimeout(() => {
+                        autocompleteAddress(query);
+                    }, 300);
+                });
+
+                // Скрываем подсказки при потере фокуса (с небольшой задержкой для клика)
+                branchAddressInput.addEventListener('blur', function() {
+                    setTimeout(() => {
+                        document.getElementById('addressSuggestions').classList.add('hidden');
+                    }, 200);
+                });
+
+                // Показываем подсказки при фокусе если есть текст
+                branchAddressInput.addEventListener('focus', function(e) {
+                    const query = e.target.value.trim();
+                    if (query.length >= 3) {
+                        autocompleteAddress(query);
+                    }
+                });
+            }
+
+            // Скрываем подсказки при клике вне поля
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.autocomplete-container')) {
+                    const suggestions = document.getElementById('addressSuggestions');
+                    if (suggestions) {
+                        suggestions.classList.add('hidden');
+                    }
+                }
+            });
+        };
+    </script>
+</body>
+</html>
+

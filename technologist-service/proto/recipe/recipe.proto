@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package recipe;
+
+option go_package = "zephyrvpn/technologist-service/internal/pb;recipepb";
+
+// RecipeService предоставляет методы для управления рецептами
+service RecipeService {
+  // GetRecipe получает рецепт по ID
+  rpc GetRecipe(GetRecipeRequest) returns (GetRecipeResponse);
+  
+  // GetRecipes получает список рецептов
+  rpc GetRecipes(GetRecipesRequest) returns (GetRecipesResponse);
+  
+  // CalculatePrimeCost рассчитывает себестоимость рецепта
+  rpc CalculatePrimeCost(CalculatePrimeCostRequest) returns (CalculatePrimeCostResponse);
+}
+
+message GetRecipeRequest {
+  string recipe_id = 1;
+}
+
+message GetRecipeResponse {
+  Recipe recipe = 1;
+}
+
+message GetRecipesRequest {
+  bool include_inactive = 1;
+  bool is_semi_finished = 2; // фильтр по типу
+}
+
+message GetRecipesResponse {
+  repeated Recipe recipes = 1;
+}
+
+message CalculatePrimeCostRequest {
+  string recipe_id = 1;
+  string branch_id = 2;
+}
+
+message CalculatePrimeCostResponse {
+  double prime_cost = 1;
+  string currency = 2;
+}
+
+message Recipe {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  bool is_semi_finished = 4;
+  bool is_active = 5;
+  double portion_size = 6;
+  string unit = 7;
+  string menu_item_id = 8; // Связь с NomenclatureItem (read-only)
+  repeated string station_ids = 9;
+  repeated string photo_urls = 10;
+  int32 current_version = 11;
+  repeated RecipeIngredient ingredients = 12;
+}
+
+message RecipeIngredient {
+  string id = 1;
+  string recipe_id = 2;
+  string nomenclature_id = 3; // Сырье
+  string ingredient_recipe_id = 4; // Полуфабрикат
+  double net_quantity = 5;
+  string unit = 6;
+  bool is_optional = 7;
+}
+

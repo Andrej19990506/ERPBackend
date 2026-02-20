@@ -1,0 +1,40 @@
+{
+    "folders": [
+        {
+            "path": "../.."
+        },
+        {
+            "path": "../../../../ERPNative"
+        },
+        {
+            "path": "../../../../ERPNative/Webstore"
+        },
+        {
+            "path": "../../../auth-service"
+        },
+        {
+            "path": "../../../gateway-service"
+        },
+        {
+            "path": "../../../order-service"
+        },
+        {
+            "path": "../../../menu-service"
+        },
+        {
+            "path": "../../../procurement-service"
+        },
+        {
+            "path": "../../../nomenclature-service"
+        },
+        {
+            "path": "../../../technologist-service"
+        },
+        {
+            "path": "../../../routing-service"
+        },
+        {
+            "path": "../../../organization-service"
+        }
+    ]
+}

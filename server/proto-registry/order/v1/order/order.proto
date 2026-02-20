@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package order;
+
+// Локальный модуль заказов
+option go_package = "github.com/zephyrvpn/proto-registry/order/v1;orderv1";
+option java_package = "com.erp.kitchen.proto";
+option java_outer_classname = "OrderProto";
+
+// Описание заказа
+message PizzaOrderRequest {
+    int32 customer_id = 1;
+    string pizza_name = 2;
+    repeated string ingredients = 3;
+    repeated string extras = 4;
+    int32 quantity = 5;
+    
+    // Данные клиента
+    string customer_first_name = 6; // Имя клиента
+    string customer_last_name = 7;  // Фамилия клиента
+    string customer_phone = 8;     // Номер телефона
+    string delivery_address = 9;    // Адрес доставки
+    bool is_pickup = 10;            // Самовывоз
+    string pickup_location_id = 11; // ID филиала для самовывоза
+    string branch_id = 12;          // Филиал (очереди KDS по филиалам)
+}
+
+// Ответ сервера
+message OrderResponse {
+    string order_id = 1;
+    string display_id = 2;
+    string status = 3;
+    int32 total_price = 4;
+    string message = 5;
+}
+
+// Полный заказ для хранения в Redis (Protobuf формат)
+message PizzaOrder {
+    string id = 1;
+    string display_id = 2;
+    int32 customer_id = 3;
+    repeated PizzaItem items = 4;
+    bool is_set = 5;
+    string set_name = 6;
+    int32 total_price = 7;
+    int32 discount_amount = 23;    // Сумма скидки в рублях
+    int32 discount_percent = 24;   // Процент скидки
+    int32 final_price = 25;        // Итоговая цена: товары + доставка - скидка (в рублях)
+    int64 created_at = 8; // Unix timestamp в наносекундах
+    string status = 9;
+    string target_slot_id = 15; // ID временного слота (Capacity-Based Slot Scheduling)
+    string visible_at = 16; // RFC3339 - время, когда заказ должен появиться на планшете повара
+    
+    // Данные клиента
+    string customer_first_name = 17; // Имя клиента
+    string customer_last_name = 18;  // Фамилия клиента
+    string customer_phone = 19;      // Номер телефона
+    string delivery_address = 20;    // Адрес доставки
+    bool is_pickup = 21;             // Самовывоз
+    string pickup_location_id = 22;  // ID филиала для самовывоза
+    string branch_id = 26;           // Филиал заказа (очереди erp:orders:active:{branch_id})
+}
+
+// Элемент заказа
+message PizzaItem {
+    string pizza_name = 1;
+    repeated string ingredients = 2;
+    map<string, int32> ingredient_amounts = 6; // Дозировка ингредиентов в граммах
+    repeated string extras = 3;
+    int32 quantity = 4;
+    int32 price = 5;
+    string set_name = 7;                       // Название набора, если это элемент набора
+    bool is_set_item = 8;                      // Флаг что это элемент набора
+    repeated string exclude_ingredients = 9;   // Что НЕ класть (минусы от клиента, для поваров на KDS)
+    // Комбо: настройки каждой половинки (для KDS)
+    repeated string combo_half1_extras = 10;
+    repeated string combo_half1_exclude_ingredients = 11;
+    repeated string combo_half2_extras = 12;
+    repeated string combo_half2_exclude_ingredients = 13;
+}
+
+// Одна позиция заказа для CreateOrderFull (Back-Office, несколько пицц в одном заказе)
+message OrderItemInput {
+    string pizza_name = 1;
+    int32 quantity = 2;
+    repeated string extras = 3;
+    repeated string ingredients = 4;
+    repeated string exclude_ingredients = 5;   // Что НЕ класть (минусы от клиента)
+    // Комбо: настройки каждой половинки (для KDS)
+    repeated string combo_half1_extras = 6;
+    repeated string combo_half1_exclude_ingredients = 7;
+    repeated string combo_half2_extras = 8;
+    repeated string combo_half2_exclude_ingredients = 9;
+}
+
+// Полный заказ: клиент + несколько позиций (как HTTP POST /erp/orders)
+message CreateOrderFullRequest {
+    int32 customer_id = 1;
+    string customer_first_name = 2;
+    string customer_last_name = 3;
+    string customer_phone = 4;
+    string delivery_address = 5;
+    bool is_pickup = 6;
+    string pickup_location_id = 7;
+    string branch_id = 8;  // для проверки остатков/уведомлений
+    repeated OrderItemInput items = 9;
+    int32 delivery_fee = 10;
+    int32 discount_amount = 11;
+    int32 discount_percent = 12;
+}
+
+// Описание самого сервиса (аналог контроллера)
+service OrderService {
+    rpc CreateOrder(PizzaOrderRequest) returns (OrderResponse);
+    rpc CreateOrderFull(CreateOrderFullRequest) returns (OrderResponse);  // Back-Office: один заказ, много позиций → Kafka
+    rpc GetOrder(GetOrderRequest) returns (OrderResponse);
+    rpc UpdateOrderStatus(UpdateOrderStatusRequest) returns (OrderResponse);
+}
+
+message GetOrderRequest {
+    string order_id = 1;
+}
+
+message UpdateOrderStatusRequest {
+    string order_id = 1;
+    string status = 2;
+}
+

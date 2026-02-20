@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package menu;
+
+// Локальный модуль меню
+option go_package = "github.com/zephyrvpn/proto-registry/menu/v1;menuv1";
+
+// MenuService предоставляет методы для получения меню
+service MenuService {
+  // GetMenu возвращает полное меню (пиццы, допы, наборы)
+  rpc GetMenu(GetMenuRequest) returns (GetMenuResponse);
+  
+  // GetPizzas возвращает только пиццы
+  rpc GetPizzas(GetPizzasRequest) returns (GetPizzasResponse);
+  
+  // GetExtras возвращает только допы
+  rpc GetExtras(GetExtrasRequest) returns (GetExtrasResponse);
+  
+  // GetSets возвращает только наборы
+  rpc GetSets(GetSetsRequest) returns (GetSetsResponse);
+  
+  // ValidatePizza проверяет существование пиццы в меню (для валидации заказов)
+  rpc ValidatePizza(ValidatePizzaRequest) returns (ValidatePizzaResponse);
+  
+  // ValidateExtra проверяет существование допа в меню
+  rpc ValidateExtra(ValidateExtraRequest) returns (ValidateExtraResponse);
+}
+
+// Запросы
+message GetMenuRequest {
+  // Пустое - возвращает все меню
+}
+
+message GetPizzasRequest {
+  // Пустое - возвращает все пиццы
+}
+
+message GetExtrasRequest {
+  // Пустое - возвращает все допы
+}
+
+message GetSetsRequest {
+  // Пустое - возвращает все наборы
+}
+
+message ValidatePizzaRequest {
+  string pizza_name = 1;
+}
+
+message ValidateExtraRequest {
+  string extra_name = 1;
+}
+
+// Ответы
+message GetMenuResponse {
+  repeated Pizza pizzas = 1;
+  repeated Extra extras = 2;
+  repeated PizzaSet sets = 3;
+  string last_updated = 4; // RFC3339
+}
+
+message GetPizzasResponse {
+  repeated Pizza pizzas = 1;
+}
+
+message GetExtrasResponse {
+  repeated Extra extras = 1;
+}
+
+message GetSetsResponse {
+  repeated PizzaSet sets = 1;
+}
+
+message ValidatePizzaResponse {
+  bool exists = 1;
+  // Возвращаем только минимальные поля для order-service (не все поля Pizza)
+  PizzaInfo pizza_info = 2;
+  // Полная информация (опционально, если нужна)
+  Pizza pizza = 3;
+}
+
+message ValidateExtraResponse {
+  bool exists = 1;
+  // Возвращаем только минимальные поля для order-service
+  ExtraInfo extra_info = 2;
+  // Полная информация (опционально, если нужна)
+  Extra extra = 3;
+}
+
+// Минимальная информация о пицце (только для order-service)
+message PizzaInfo {
+  string name = 1;
+  int32 price = 2;
+  repeated string ingredients = 3;
+  map<string, int32> ingredient_amounts = 4;
+  bool is_available = 5;
+}
+
+// Минимальная информация о допе (только для order-service)
+message ExtraInfo {
+  string name = 1;
+  int32 price = 2;
+  bool is_available = 3;
+}
+
+// Модели данных
+message Pizza {
+  string name = 1;
+  int32 price = 2;
+  repeated string ingredients = 3;
+  map<string, int32> ingredient_amounts = 4;
+  string image_url = 5;
+  string description = 6;
+  string category = 7;
+  bool is_available = 8;
+}
+
+message Extra {
+  uint32 id = 1;
+  string name = 2;
+  int32 price = 3;
+  string image_url = 4;
+  bool is_available = 5;
+}
+
+message PizzaSet {
+  string name = 1;
+  string description = 2;
+  int32 price = 3;
+  repeated PizzaItem items = 4;
+  string image_url = 5;
+  bool is_available = 6;
+}
+
+message PizzaItem {
+  string pizza_name = 1;
+  int32 quantity = 2;
+}
+

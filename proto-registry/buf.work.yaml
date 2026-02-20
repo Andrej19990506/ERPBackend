@@ -1,0 +1,7 @@
+version: v2
+directories:
+  - auth/v1
+  - menu/v1
+  - nomenclature/v1
+  - order/v1
+

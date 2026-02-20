@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package auth;
+
+// Путь, где будет лежать сгенерированный код (как в основном сервере)
+option go_package = "./internal/pb";
+
+// AuthService предоставляет методы для проверки токенов и авторизации
+service AuthService {
+  // ValidateToken проверяет JWT токен и возвращает информацию о пользователе
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+  
+  // GetUserInfo возвращает информацию о пользователе по токену
+  rpc GetUserInfo(GetUserInfoRequest) returns (GetUserInfoResponse);
+  
+  // CheckPermission проверяет, имеет ли пользователь определенное право
+  rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse);
+}
+
+message ValidateTokenRequest {
+  string token = 1;
+}
+
+message ValidateTokenResponse {
+  bool valid = 1;
+  string user_id = 2;
+  string role = 3;
+  string staff_role = 4;
+  bool is_super_admin = 5;
+  string error = 6;
+}
+
+message GetUserInfoRequest {
+  string token = 1;
+}
+
+message GetUserInfoResponse {
+  bool valid = 1;
+  string user_id = 2;
+  string username = 3;
+  string email = 4;
+  string phone = 5;
+  string role = 6;
+  string staff_role = 7;
+  string legal_entity_id = 8;
+  bool is_super_admin = 9;
+  string error = 10;
+}
+
+message CheckPermissionRequest {
+  string token = 1;
+  repeated string required_roles = 2;
+  repeated string required_staff_roles = 3;
+}
+
+message CheckPermissionResponse {
+  bool allowed = 1;
+  string user_id = 2;
+  string role = 3;
+  string staff_role = 4;
+  string error = 5;
+}
+

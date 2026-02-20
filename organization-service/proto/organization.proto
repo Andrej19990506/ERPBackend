@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package organization;
+
+option go_package = "zephyrvpn/organization-service/internal/pb";
+
+// OrganizationService предоставляет gRPC API для работы с организационной структурой
+service OrganizationService {
+  // GetBranch получает информацию о филиале по ID
+  rpc GetBranch(GetBranchRequest) returns (BranchResponse);
+  
+  // GetBranches получает список филиалов (с опциональной фильтрацией по legal_entity_id)
+  rpc GetBranches(GetBranchesRequest) returns (BranchesResponse);
+  
+  // GetLegalEntity получает информацию об ИП по ID
+  rpc GetLegalEntity(GetLegalEntityRequest) returns (LegalEntityResponse);
+  
+  // GetAllLegalEntities получает список всех ИП (с опциональным включением филиалов)
+  rpc GetAllLegalEntities(GetAllLegalEntitiesRequest) returns (GetAllLegalEntitiesResponse);
+}
+
+// GetBranchRequest запрос на получение филиала
+message GetBranchRequest {
+  string branch_id = 1;
+}
+
+// GetBranchesRequest запрос на получение списка филиалов
+message GetBranchesRequest {
+  optional string legal_entity_id = 1; // Опциональная фильтрация по ИП
+}
+
+// GetLegalEntityRequest запрос на получение ИП
+message GetLegalEntityRequest {
+  string legal_entity_id = 1;
+}
+
+// GetAllLegalEntitiesRequest запрос на получение всех ИП
+message GetAllLegalEntitiesRequest {
+  bool with_branches = 1; // Если true, возвращает ИП с вложенными филиалами
+}
+
+// BranchResponse ответ с информацией о филиале
+message BranchResponse {
+  Branch branch = 1;
+}
+
+// BranchesResponse ответ со списком филиалов
+message BranchesResponse {
+  repeated Branch branches = 1;
+  int32 count = 2;
+}
+
+// LegalEntityResponse ответ с информацией об ИП
+message LegalEntityResponse {
+  LegalEntity legal_entity = 1;
+}
+
+// GetAllLegalEntitiesResponse ответ со списком ИП
+message GetAllLegalEntitiesResponse {
+  repeated LegalEntityWithBranches legal_entities = 1; // Если with_branches=true
+  repeated LegalEntity legal_entities_simple = 2;      // Если with_branches=false
+  int32 count = 3;
+}
+
+// LegalEntityWithBranches представляет ИП с вложенными филиалами
+message LegalEntityWithBranches {
+  LegalEntity legal_entity = 1;
+  repeated Branch branches = 2;
+}
+
+// Branch представляет филиал
+message Branch {
+  string id = 1;
+  string name = 2;
+  string address = 3;
+  string city = 4;
+  string phone = 5;
+  string email = 6;
+  optional double latitude = 7;
+  optional double longitude = 8;
+  string legal_entity_id = 9;
+  bool is_active = 10;
+  string created_at = 11;
+  string updated_at = 12;
+  string branch_type = 13;              // Тип филиала: "dine_in", "delivery_only", "dark_kitchen", "pickup_only"
+  repeated string accepted_payments = 14; // Платежные методы: ["cash", "card", "online"]
+  bool is_temporary_closed = 15;        // Временно закрыт
+  string temporary_closed_reason = 16;   // Причина закрытия
+}
+
+// LegalEntity представляет юридическое лицо (ИП)
+message LegalEntity {
+  string id = 1;
+  string name = 2;
+  string inn = 3;
+  string type = 4;
+  bool is_active = 5;
+  string created_at = 6;
+  string updated_at = 7;
+  string bank_account = 8;    // Банковский счет
+  string bic = 9;             // БИК банка
+  string tax_system = 10;      // Система налогообложения
+  string cash_register_id = 11; // ID кассового аппарата
+}
+

@@ -1,0 +1,12 @@
+# Generated code
+gen/
+*.pb.go
+*.pb.gw.go
+
+# Buf cache
+.buf/
+
+# IDE
+.idea/
+.vscode/
+

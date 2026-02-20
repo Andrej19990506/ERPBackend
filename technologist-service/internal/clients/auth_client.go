@@ -1,0 +1,44 @@
+package clients
+
+import (
+	"context"
+
+	"google.golang.org/grpc"
+	authpb "zephyrvpn/technologist-service/internal/pb/auth"
+)
+
+// AuthClient - gRPC клиент для auth-service
+type AuthClient struct {
+	client authpb.AuthServiceClient
+}
+
+// NewAuthClient создает новый gRPC клиент
+func NewAuthClient(conn *grpc.ClientConn) *AuthClient {
+	return &AuthClient{
+		client: authpb.NewAuthServiceClient(conn),
+	}
+}
+
+// ValidateToken проверяет токен
+func (c *AuthClient) ValidateToken(ctx context.Context, token string) (*authpb.ValidateTokenResponse, error) {
+	return c.client.ValidateToken(ctx, &authpb.ValidateTokenRequest{
+		Token: token,
+	})
+}
+
+// GetUserInfo получает информацию о пользователе
+func (c *AuthClient) GetUserInfo(ctx context.Context, token string) (*authpb.GetUserInfoResponse, error) {
+	return c.client.GetUserInfo(ctx, &authpb.GetUserInfoRequest{
+		Token: token,
+	})
+}
+
+// CheckPermission проверяет права доступа
+func (c *AuthClient) CheckPermission(ctx context.Context, token string, requiredRoles []string, requiredStaffRoles []string) (*authpb.CheckPermissionResponse, error) {
+	return c.client.CheckPermission(ctx, &authpb.CheckPermissionRequest{
+		Token:              token,
+		RequiredRoles:      requiredRoles,
+		RequiredStaffRoles: requiredStaffRoles,
+	})
+}
+
